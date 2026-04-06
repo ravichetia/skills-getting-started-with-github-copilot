@@ -54,14 +54,25 @@ def get_activities():
 
 @app.post("/activities/{activity_name}/signup")
 def signup_for_activity(activity_name: str, email: str):
-    """Sign up a student for an activity"""
-    # Validate activity exists
+    """Sign up a student for an activity with duplicate and capacity checks"""
     if activity_name not in activities:
         raise HTTPException(status_code=404, detail="Activity not found")
 
-    # Get the specific activity
     activity = activities[activity_name]
 
-    # Add student
-    activity["participants"].append(email)
-    return {"message": f"Signed up {email} for {activity_name}"}
+    if not email or not email.strip():
+        raise HTTPException(status_code=400, detail="Email is required")
+
+    normalized = email.strip().lower()
+
+    # Normalize existing participant emails for comparison
+    existing = {e.strip().lower() for e in activity.get("participants", [])}
+
+    if normalized in existing:
+        raise HTTPException(status_code=400, detail="Student already signed up for this activity")
+
+    if len(existing) >= activity.get("max_participants", 0):
+        raise HTTPException(status_code=400, detail="Activity is full")
+
+    activity.setdefault("participants", []).append(normalized)
+    return {"message": f"Signed up {normalized} for {activity_name}"}
